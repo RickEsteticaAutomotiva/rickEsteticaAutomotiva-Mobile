@@ -133,6 +133,14 @@ export class OrdemServicoService {
             dataAgendamento: ordemData?.dataAgendamento,
             ...(veiculo !== undefined && veiculo !== null ? { veiculo: Number(veiculo) } : {}),
             servicos: servicosNormalizados,
+            ...(Array.isArray(ordemData?.servicosAplicados)
+                ? {
+                    servicosAplicados: ordemData.servicosAplicados.map((item) => ({
+                        idServico: Number(item.idServico),
+                        valorAplicado: Number(item.valorAplicado)
+                    }))
+                }
+                : {}),
             ...(ordemData?.precoMinimo !== undefined ? { precoMinimo: ordemData.precoMinimo } : {}),
             ...(ordemData?.observacoes ? { observacoes: ordemData.observacoes } : {}),
             ...(ordemData?.origem ? { origem: ordemData.origem } : {})

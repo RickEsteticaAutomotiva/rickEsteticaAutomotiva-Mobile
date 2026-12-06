@@ -19,6 +19,9 @@ export default function Home() {
     string | number | null
   >(categoriaIdParam ?? null);
   const [servicos, setServicos] = useState<Servico[]>([]);
+  const [servicoDestaque, setServicoDestaque] = useState<Servico | null>(null);
+  const [paginaDestaque, setPaginaDestaque] = useState(0);
+  const [totalPaginasDestaque, setTotalPaginasDestaque] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -43,10 +46,26 @@ export default function Home() {
     setServicos(normalizarServicos(response));
   }, []);
 
+  const carregarServicoDestaque = useCallback(async (pagina: number) => {
+    const response = await servicosService.buscarPaginaCarrossel(pagina);
+    const [servico] = normalizarServicos(response);
+    const metadados = response as unknown as { totalPages?: number };
+    const totalPaginas = Number(metadados?.totalPages) || 1;
+
+    setServicoDestaque(servico ?? null);
+    setPaginaDestaque(pagina);
+    setTotalPaginasDestaque(totalPaginas);
+  }, []);
+
   const carregarDadosIniciais = useCallback(async () => {
     setErro(null);
 
     try {
+      await carregarServicoDestaque(0).catch(() => {
+        setServicoDestaque(null);
+        setPaginaDestaque(0);
+        setTotalPaginasDestaque(0);
+      });
       const categoriasCarregadas = await carregarCategorias();
       const categoriaInicial = categoriaIdParam
         ? categoriasCarregadas.find((item) => String(item.id) === categoriaIdParam)
@@ -60,14 +79,28 @@ export default function Home() {
       setErro(mensagem);
       setCategorias([]);
       setServicos([]);
+      setServicoDestaque(null);
+      setPaginaDestaque(0);
+      setTotalPaginasDestaque(0);
     } finally {
       setLoading(false);
     }
-  }, [carregarCategorias, carregarServicos, categoriaIdParam]);
+  }, [carregarCategorias, carregarServicos, carregarServicoDestaque, categoriaIdParam]);
 
   useEffect(() => {
     carregarDadosIniciais();
   }, [carregarDadosIniciais]);
+
+  useEffect(() => {
+    if (totalPaginasDestaque < 2) return;
+
+    const timer = setInterval(() => {
+      const proximaPagina = (paginaDestaque + 1) % totalPaginasDestaque;
+      carregarServicoDestaque(proximaPagina).catch(() => undefined);
+    }, 60000);
+
+    return () => clearInterval(timer);
+  }, [carregarServicoDestaque, paginaDestaque, totalPaginasDestaque]);
 
   const selecionarCategoria = useCallback(
     async (categoriaId: string | number | null) => {
@@ -115,7 +148,7 @@ export default function Home() {
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         >
-          <Destaque />
+          <Destaque servico={servicoDestaque} />
 
           <View className="w-full bg-white px-5 mt-5 rounded-tl-3xl rounded-tr-3xl pt-5 pb-5">
             <Text className="text-2xl font-bold text-gray-900">

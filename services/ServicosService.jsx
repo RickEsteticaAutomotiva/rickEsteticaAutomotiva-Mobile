@@ -3,6 +3,19 @@ import { apiService } from './ApiService';
 export class ServicosService {
     BASE_URL = '/servicos';
 
+    async buscarPaginaCarrossel(pagina = 0) {
+        try {
+            const queryParams = new URLSearchParams({
+                pagina: String(pagina),
+                tamanho: '1',
+                ordenarPor: 'nome',
+            });
+            return await apiService.get(`${this.BASE_URL}?${queryParams.toString()}`);
+        } catch (error) {
+            throw new Error(error.message || 'Erro ao buscar serviço para o carrossel');
+        }
+    }
+
     async buscarTodos(parametros = {}) {
         try {
             const {

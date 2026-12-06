@@ -395,7 +395,17 @@ export function normalizarImportacaoAgendamento(response: unknown): DadosImporta
     telefoneCliente: normalizarCampoExtraido<string>(registro.telefoneCliente),
     placaVeiculo: normalizarCampoExtraido<string>(registro.placaVeiculo),
     modeloVeiculo: normalizarCampoExtraido<string>(registro.modeloVeiculo),
+    marcaVeiculo: normalizarCampoExtraido<string>(registro.marcaVeiculo),
+    anoVeiculo: normalizarCampoExtraido<string>(registro.anoVeiculo),
     descricaoServico: normalizarCampoExtraido<string>(registro.descricaoServico),
+    servicos: Array.isArray(registro.servicos) ? registro.servicos.map((item) => {
+      const linha = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+      return {
+        descricao: normalizarCampoExtraido<string>(linha.descricao),
+        valor: normalizarCampoExtraido<number>(linha.valor),
+        candidatos: normalizarServicos({ content: linha.candidatos }),
+      };
+    }) : [],
     data: normalizarCampoExtraido<string>(registro.data),
     horario: normalizarCampoExtraido<string>(registro.horario),
     valor: normalizarCampoExtraido<number>(registro.valor),
