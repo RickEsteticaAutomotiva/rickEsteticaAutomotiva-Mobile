@@ -41,6 +41,7 @@ export default function RevisaoImportacaoAgendamento() {
     buscandoCliente,
     buscandoVeiculo,
     buscandoServico,
+    mensagemBuscaServico,
     criando,
     erroCriar,
     ordemCriada,
@@ -53,6 +54,7 @@ export default function RevisaoImportacaoAgendamento() {
     selecionarVeiculo,
     alternarServico,
     atualizarCampo,
+    atualizarValorServico,
     confirmarCriacaoOS,
   } = useImportacaoAgendamento();
 
@@ -71,6 +73,26 @@ export default function RevisaoImportacaoAgendamento() {
   if (!dados) {
     return null;
   }
+
+  const renderServico = (servico: (typeof candidatosServicoExtras)[number], chave: string, indiceLinha?: number) => {
+    const selecionado = selecao.servicosIds.some((id) => String(id) === String(servico.id));
+    return (
+      <Pressable
+        key={chave}
+        onPress={() => alternarServico(servico.id, indiceLinha)}
+        className="mb-2 flex-row items-center justify-between rounded-lg border px-4 py-3"
+        style={{ borderColor: selecionado ? '#B30000' : '#e5e7eb' }}
+      >
+        <View className="flex-1 pr-2">
+          <Text className="text-sm font-semibold text-gray-900">{servico.nome}</Text>
+        </View>
+        <Ionicons name={selecionado ? 'checkbox' : 'square-outline'} size={22} color={selecionado ? '#B30000' : '#9CA3AF'} />
+      </Pressable>
+    );
+  };
+
+  const idsSugeridos = new Set(dados.servicos.flatMap((linha) => linha.candidatos.map((servico) => String(servico.id))));
+  const resultadosBusca = candidatosServicoExtras.filter((servico) => !idsSugeridos.has(String(servico.id)));
 
   const candidatosPessoa = [...dados.candidatosPessoa, ...candidatosPessoaExtras].filter(
     (pessoa, index, lista) => lista.findIndex((p) => p.id === pessoa.id) === index
@@ -194,9 +216,9 @@ export default function RevisaoImportacaoAgendamento() {
           <Text className="text-base font-bold text-gray-900">Veículo</Text>
           {errosCampos.veiculo ? <Text className="mt-1 text-sm text-red-600">{errosCampos.veiculo}</Text> : null}
           <SeloConfianca confianca={dados.placaVeiculo.confianca ?? dados.modeloVeiculo.confianca} />
-          {(dados.placaVeiculo.valor || dados.modeloVeiculo.valor) ? (
+          {(dados.placaVeiculo.valor || dados.marcaVeiculo.valor || dados.modeloVeiculo.valor || dados.anoVeiculo.valor) ? (
             <Text className="mt-1 text-sm text-gray-600">
-              Lido da imagem: “{[dados.modeloVeiculo.valor, dados.placaVeiculo.valor].filter(Boolean).join(' — ')}”
+              Lido da imagem: “{[dados.marcaVeiculo.valor, dados.modeloVeiculo.valor, dados.anoVeiculo.valor, dados.placaVeiculo.valor].filter(Boolean).join(' ')}”
             </Text>
           ) : null}
 
@@ -247,40 +269,47 @@ export default function RevisaoImportacaoAgendamento() {
             Serviços {selecao.servicosIds.length > 0 ? `(${selecao.servicosIds.length})` : ''}
           </Text>
           {errosCampos.servicos ? <Text className="mt-1 text-sm text-red-600">{errosCampos.servicos}</Text> : null}
-          <SeloConfianca confianca={dados.descricaoServico.confianca} />
-          {dados.descricaoServico.valor ? (
-            <Text className="mt-1 text-sm text-gray-600">Lido da imagem: “{dados.descricaoServico.valor}”</Text>
-          ) : null}
+          {dados.servicos.length > 0 ? dados.servicos.map((linha, index) => (
+            <View key={`ocr-servico-${index}`} className="mt-3 rounded-md bg-gray-50 p-3">
+              <Text className="text-sm font-semibold text-gray-800">
+                Na imagem: {linha.descricao.valor || 'Serviço não identificado'}
+                {linha.valor.valor !== null ? ` — ${formatarPreco(linha.valor.valor)}` : ' — valor não identificado'}
+              </Text>
+              <SeloConfianca confianca={linha.descricao.confianca} />
+              <CampoTexto
+                label="Valor do serviço (editável)"
+                placeholder="R$"
+                value={selecao.valoresServicos[index] ?? ''}
+                onChangeText={(texto) => atualizarValorServico(index, texto)}
+                keyboardType="numeric"
+                semMargemSuperior
+              />
+              {linha.candidatos.map((servico) => renderServico(servico, `ocr-${index}-${servico.id}`, index))}
+              {linha.candidatos.length === 0 ? (
+                <Text className="mt-1 text-xs text-gray-500">Sem correspondência segura. Busque pelo nome abaixo.</Text>
+              ) : null}
+            </View>
+          )) : (
+            <>
+              <SeloConfianca confianca={dados.descricaoServico.confianca} />
+              {dados.descricaoServico.valor ? <Text className="mt-1 text-sm text-gray-600">Lido da imagem: “{dados.descricaoServico.valor}”</Text> : null}
+            </>
+          )}
 
           <View className="mt-3">
-            {candidatosServicoExtras.map((servico) => {
-              const selecionado = selecao.servicosIds.includes(servico.id);
-              return (
-                <Pressable
-                  key={servico.id}
-                  onPress={() => alternarServico(servico.id)}
-                  className="mb-2 flex-row items-center justify-between rounded-lg border px-4 py-3"
-                  style={{ borderColor: selecionado ? '#B30000' : '#e5e7eb' }}
-                >
-                  <View className="flex-1 pr-2">
-                    <Text className="text-sm font-semibold text-gray-900">{servico.nome}</Text>
-                    <Text className="text-xs text-gray-500">{formatarPreco(servico.preco)}</Text>
-                  </View>
-                  <Ionicons name={selecionado ? 'checkbox' : 'square-outline'} size={22} color={selecionado ? '#B30000' : '#9CA3AF'} />
-                </Pressable>
-              );
-            })}
-            {candidatosServicoExtras.length === 0 ? (
+            {resultadosBusca.map((servico) => renderServico(servico, `busca-${servico.id}`))}
+            {candidatosServicoExtras.length === 0 && dados.servicos.length === 0 ? (
               <Text className="text-sm text-gray-500">Nenhum serviço do catálogo correspondente ainda — busque abaixo.</Text>
             ) : null}
           </View>
+          {mensagemBuscaServico ? <Text className="mt-2 text-sm text-gray-600">{mensagemBuscaServico}</Text> : null}
 
           <View className="mt-2 flex-row items-end gap-2">
             <View className="flex-1">
               <CampoTexto
                 label="Buscar serviço no catálogo"
                 semMargemSuperior
-                placeholder="Ex: polimento"
+                placeholder="Ex: enceramento téc"
                 value={termoBuscaServico}
                 onChangeText={setTermoBuscaServico}
               />
@@ -314,19 +343,24 @@ export default function RevisaoImportacaoAgendamento() {
             placeholder="HH:MM"
             value={selecao.hora}
             onChangeText={(texto) => atualizarCampo('hora', texto)}
-            keyboardType="numeric"
             error={errosCampos.hora}
           />
           <SeloConfianca confianca={dados.horario.confianca} />
 
-          <CampoTexto
-            label="Valor (opcional)"
-            placeholder="R$"
-            value={selecao.valor}
-            onChangeText={(texto) => atualizarCampo('valor', texto)}
-            keyboardType="numeric"
-          />
-          <SeloConfianca confianca={dados.valor.confianca} />
+          {dados.servicos.length === 0 ? (
+            <>
+              <CampoTexto
+                label="Valor (opcional)"
+                placeholder="R$"
+                value={selecao.valor}
+                onChangeText={(texto) => atualizarCampo('valor', texto)}
+                keyboardType="numeric"
+              />
+              <SeloConfianca confianca={dados.valor.confianca} />
+            </>
+          ) : (
+            <Text className="mt-3 text-sm text-gray-600">Os valores de cada serviço podem ser ajustados nos campos acima.</Text>
+          )}
 
           <CampoTexto
             label="Observações"

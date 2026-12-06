@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Alerta } from '@/components/Alerta';
 import { Button } from '@/components/Button';
@@ -12,12 +13,18 @@ import { useOrdensServicoGerente, type Periodo } from '../../hooks/useOrdensServ
 
 const PERIODOS: { id: Periodo; label: string }[] = [
   { id: 'todos', label: 'Todos' },
-  { id: 'hoje', label: 'Hoje' },
+  { id: 'hoje', label: 'Dia' },
   { id: 'semana', label: 'Semana' },
   { id: 'mes', label: 'Mês' },
 ];
+const MESES = [
+  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
+];
 
 export default function OrdensServicoGerente() {
+  const [seletorMesVisivel, setSeletorMesVisivel] = useState(false);
+  const [anoSeletorMes, setAnoSeletorMes] = useState(new Date().getFullYear());
   const {
     ordens,
     loading,
@@ -27,9 +34,11 @@ export default function OrdensServicoGerente() {
     setPagina,
     totalPaginas,
     periodo,
+    mesSelecionado,
     filtroStatus,
     filtroTexto,
     aplicarFiltro,
+    selecionarMes,
     ordemSelecionada,
     setOrdemSelecionada,
     handleOrdemAtualizada,
@@ -53,7 +62,13 @@ export default function OrdensServicoGerente() {
             return (
               <Pressable
                 key={opcao.id}
-                onPress={() => aplicarFiltro({ periodo: opcao.id })}
+                onPress={() => {
+                  aplicarFiltro({ periodo: opcao.id });
+                  if (opcao.id === 'mes') {
+                    setAnoSeletorMes(mesSelecionado.ano);
+                    setSeletorMesVisivel(true);
+                  }
+                }}
                 className="rounded-full border px-3 py-1.5"
                 style={{ borderColor: selecionado ? '#B30000' : '#d1d5db', backgroundColor: selecionado ? '#FEF2F2' : '#fff' }}
               >
@@ -64,6 +79,12 @@ export default function OrdensServicoGerente() {
             );
           })}
         </View>
+
+        {periodo === 'mes' ? (
+          <Text className="mt-2 text-xs text-gray-500">
+            Mês selecionado: {MESES[mesSelecionado.mes]} de {mesSelecionado.ano}
+          </Text>
+        ) : null}
 
         <View className="mt-2 flex-row flex-wrap gap-2">
           <Pressable
@@ -163,6 +184,65 @@ export default function OrdensServicoGerente() {
         onClose={fecharModalCriar}
         onSubmit={criarOrdem}
       />
+
+      <Modal
+        visible={seletorMesVisivel}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSeletorMesVisivel(false)}
+      >
+        <View className="flex-1 justify-center bg-black/40 px-6">
+          <View className="rounded-2xl bg-white p-5">
+            <Text className="text-base font-bold text-gray-900">Escolha o mês das OS</Text>
+
+            <View className="my-4 flex-row items-center justify-between">
+              <Pressable
+                onPress={() => setAnoSeletorMes((ano) => ano - 1)}
+                accessibilityLabel="Ano anterior"
+                className="rounded-full p-2"
+              >
+                <Ionicons name="chevron-back" size={22} color="#B30000" />
+              </Pressable>
+              <Text className="text-base font-semibold text-gray-900">{anoSeletorMes}</Text>
+              <Pressable
+                onPress={() => setAnoSeletorMes((ano) => ano + 1)}
+                accessibilityLabel="Próximo ano"
+                className="rounded-full p-2"
+              >
+                <Ionicons name="chevron-forward" size={22} color="#B30000" />
+              </Pressable>
+            </View>
+
+            <View className="flex-row flex-wrap justify-between gap-y-2">
+              {MESES.map((nomeMes, indice) => {
+                const selecionado = mesSelecionado.ano === anoSeletorMes && mesSelecionado.mes === indice;
+                return (
+                  <Pressable
+                    key={nomeMes}
+                    onPress={() => {
+                      selecionarMes(anoSeletorMes, indice);
+                      setSeletorMesVisivel(false);
+                    }}
+                    className="w-[31%] items-center rounded-lg border px-1 py-3"
+                    style={{
+                      borderColor: selecionado ? '#B30000' : '#d1d5db',
+                      backgroundColor: selecionado ? '#FEF2F2' : '#fff',
+                    }}
+                  >
+                    <Text className="text-xs font-semibold" style={{ color: selecionado ? '#B30000' : '#374151' }}>
+                      {nomeMes}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Pressable onPress={() => setSeletorMesVisivel(false)} className="mt-4 self-end px-3 py-2">
+              <Text className="text-sm font-semibold text-gray-600">Fechar</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }

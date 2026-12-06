@@ -12,6 +12,7 @@ export type ServicoFaturamento = { nome: string; faturamento: number };
 export type CategoriaFaturamento = { categoria: string; total: number; servicos: ServicoFaturamento[] };
 export type FluxoCaixa = { total: number; lucro: number; custo: number; percentualLucro: number; percentualCusto: number };
 export type Cancelamento = { tipo: string; quantidade: number };
+export type FaturamentoConcluido = MetricaComVariacao & { comparacaoDisponivel: boolean };
 
 type EstadoDashboard = {
   faturamento: MetricaComVariacao;
@@ -20,7 +21,7 @@ type EstadoDashboard = {
   ticketMedio: MetricaComVariacao;
   faturamentoPeriodo: PontoFaturamento[];
   faturamentoPorServico: CategoriaFaturamento[];
-  fluxoCaixa: FluxoCaixa | null;
+  faturamentoConcluido: FaturamentoConcluido;
   cancelamentos: Cancelamento[];
 };
 
@@ -31,7 +32,7 @@ const ESTADO_VAZIO: EstadoDashboard = {
   ticketMedio: { valor: 0, variacaoPercentual: 0 },
   faturamentoPeriodo: [],
   faturamentoPorServico: [],
-  fluxoCaixa: null,
+  faturamentoConcluido: { valor: 0, variacaoPercentual: 0, comparacaoDisponivel: false },
   cancelamentos: [],
 };
 
@@ -39,13 +40,14 @@ export function useDashboardGerente() {
   const [dados, setDados] = useState<EstadoDashboard>(ESTADO_VAZIO);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
+  const [insights, setInsights] = useState<string[]>([]);
 
   const carregar = useCallback(async () => {
     setLoading(true);
     setErro(null);
 
     try {
-      const [faturamento, totalOrdens, servicosConcluidos, ticketMedio, faturamentoPeriodo, faturamentoServicos, fluxoCaixa, cancelamentos] =
+      const [faturamento, totalOrdens, servicosConcluidos, ticketMedio, faturamentoPeriodo, faturamentoServicos, faturamentoConcluido, cancelamentos] =
         (await Promise.all([
           dashboardService.faturamento(),
           dashboardService.totalOrdens(),
@@ -53,7 +55,7 @@ export function useDashboardGerente() {
           dashboardService.ticketMedio(),
           dashboardService.faturamentoPeriodo(),
           dashboardService.faturamentoPorServico(),
-          dashboardService.fluxoCaixa(),
+          dashboardService.faturamentoConcluido30Dias(),
           dashboardService.buscarCancelamentos(),
         ])) as any[];
 
@@ -93,15 +95,11 @@ export function useDashboardGerente() {
             };
           }
         ),
-        fluxoCaixa: fluxoCaixa
-          ? {
-              total: Number(fluxoCaixa.total || 0),
-              lucro: Number(fluxoCaixa.lucro || 0),
-              custo: Number(fluxoCaixa.custo || 0),
-              percentualLucro: Number(fluxoCaixa.percentualLucro || 0),
-              percentualCusto: Number(fluxoCaixa.percentualCusto || 0),
-            }
-          : null,
+        faturamentoConcluido: {
+          valor: Number(faturamentoConcluido?.faturamentoAtual || 0),
+          variacaoPercentual: Number(faturamentoConcluido?.variacaoPercentual || 0),
+          comparacaoDisponivel: Boolean(faturamentoConcluido?.comparacaoDisponivel),
+        },
         cancelamentos: (Array.isArray(cancelamentos) ? cancelamentos : []).map(
           (item: { tipo?: string; quantidade?: number }) => ({
             tipo: String(item?.tipo || 'Outro'),
@@ -109,6 +107,9 @@ export function useDashboardGerente() {
           })
         ),
       });
+      dashboardService.insights()
+        .then((resposta: any) => setInsights(Array.isArray(resposta?.insights) ? resposta.insights : []))
+        .catch(() => undefined);
     } catch (error) {
       setErro(error instanceof Error ? error.message : 'Não foi possível carregar o dashboard.');
     } finally {
@@ -122,5 +123,5 @@ export function useDashboardGerente() {
     }, [carregar])
   );
 
-  return { ...dados, loading, erro, carregar };
+  return { ...dados, insights, loading, erro, carregar };
 }

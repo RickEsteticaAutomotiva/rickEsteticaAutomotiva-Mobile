@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { ordemServicoService } from '../services/OrdemServicoService';
 import { veiculoService } from '../services/VeiculoService';
@@ -7,24 +7,40 @@ import { normalizarOrdensServico, normalizarServicos, normalizarVeiculos } from 
 import type { OrdemServico, Servico, Veiculo } from '../types';
 
 export type Periodo = 'todos' | 'hoje' | 'semana' | 'mes';
+export type MesSelecionado = { ano: number; mes: number };
 
-function calcularIntervaloPeriodo(periodo: Periodo): { dataInicio?: string; dataFim?: string } {
+function formatarDataLocal(data: Date) {
+  const ano = data.getFullYear();
+  const mes = String(data.getMonth() + 1).padStart(2, '0');
+  const dia = String(data.getDate()).padStart(2, '0');
+  return `${ano}-${mes}-${dia}`;
+}
+
+function calcularIntervaloPeriodo(
+  periodo: Periodo,
+  mesSelecionado: MesSelecionado
+): { dataInicio?: string; dataFim?: string } {
   if (periodo === 'todos') return {};
 
   const hoje = new Date();
-  const fim = hoje.toISOString().slice(0, 10);
-
-  const inicio = new Date(hoje);
   if (periodo === 'hoje') {
-    return { dataInicio: fim, dataFim: fim };
-  }
-  if (periodo === 'semana') {
-    inicio.setDate(inicio.getDate() - 7);
-  } else {
-    inicio.setDate(inicio.getDate() - 30);
+    const dataHoje = formatarDataLocal(hoje);
+    return { dataInicio: dataHoje, dataFim: dataHoje };
   }
 
-  return { dataInicio: inicio.toISOString().slice(0, 10), dataFim: fim };
+  if (periodo === 'semana') {
+    const inicioSemana = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+    const diasDesdeSegunda = (inicioSemana.getDay() + 6) % 7;
+    inicioSemana.setDate(inicioSemana.getDate() - diasDesdeSegunda);
+
+    const fimSemana = new Date(inicioSemana);
+    fimSemana.setDate(fimSemana.getDate() + 6);
+    return { dataInicio: formatarDataLocal(inicioSemana), dataFim: formatarDataLocal(fimSemana) };
+  }
+
+  const inicioMes = new Date(mesSelecionado.ano, mesSelecionado.mes, 1);
+  const fimMes = new Date(mesSelecionado.ano, mesSelecionado.mes + 1, 0);
+  return { dataInicio: formatarDataLocal(inicioMes), dataFim: formatarDataLocal(fimMes) };
 }
 
 export type DadosCriarOrdemForm = {
@@ -42,6 +58,10 @@ export function useOrdensServicoGerente() {
   const [totalPaginas, setTotalPaginas] = useState(1);
 
   const [periodo, setPeriodo] = useState<Periodo>('todos');
+  const [mesSelecionado, setMesSelecionado] = useState<MesSelecionado>(() => {
+    const hoje = new Date();
+    return { ano: hoje.getFullYear(), mes: hoje.getMonth() };
+  });
   const [filtroStatus, setFiltroStatus] = useState<number | null>(null);
   const [filtroTexto, setFiltroTexto] = useState('');
 
@@ -53,13 +73,15 @@ export function useOrdensServicoGerente() {
   const [carregandoDadosCriar, setCarregandoDadosCriar] = useState(false);
   const [criando, setCriando] = useState(false);
   const [erroCriar, setErroCriar] = useState<string | null>(null);
+  const requisicaoAtual = useRef(0);
 
   const carregarOrdens = useCallback(async () => {
+    const idRequisicao = ++requisicaoAtual.current;
     setLoading(true);
     setErro(null);
 
     try {
-      const { dataInicio, dataFim } = calcularIntervaloPeriodo(periodo);
+      const { dataInicio, dataFim } = calcularIntervaloPeriodo(periodo, mesSelecionado);
       const resposta = await ordemServicoService.listarOrdensGestao({
         pagina,
         tamanho: 20,
@@ -69,17 +91,19 @@ export function useOrdensServicoGerente() {
         dataFim,
       });
 
+      if (idRequisicao !== requisicaoAtual.current) return;
+
       setOrdens(normalizarOrdensServico(resposta));
       const respostaObj = resposta as { totalPages?: number } | undefined;
       setTotalPaginas(Math.max(1, respostaObj?.totalPages ?? 1));
     } catch (error) {
+      if (idRequisicao !== requisicaoAtual.current) return;
       setErro(error instanceof Error ? error.message : 'Não foi possível carregar as ordens de serviço.');
       setOrdens([]);
     } finally {
-      setLoading(false);
+      if (idRequisicao === requisicaoAtual.current) setLoading(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pagina, periodo, filtroStatus, filtroTexto]);
+  }, [pagina, periodo, mesSelecionado, filtroStatus, filtroTexto]);
 
   useFocusEffect(
     useCallback(() => {
@@ -91,6 +115,12 @@ export function useOrdensServicoGerente() {
     if (atualizacao.periodo !== undefined) setPeriodo(atualizacao.periodo);
     if (atualizacao.status !== undefined) setFiltroStatus(atualizacao.status);
     if (atualizacao.texto !== undefined) setFiltroTexto(atualizacao.texto);
+    setPagina(0);
+  }
+
+  function selecionarMes(ano: number, mes: number) {
+    setMesSelecionado({ ano, mes });
+    setPeriodo('mes');
     setPagina(0);
   }
 
@@ -170,9 +200,11 @@ export function useOrdensServicoGerente() {
     setPagina,
     totalPaginas,
     periodo,
+    mesSelecionado,
     filtroStatus,
     filtroTexto,
     aplicarFiltro,
+    selecionarMes,
     ordemSelecionada,
     setOrdemSelecionada,
     handleOrdemAtualizada,

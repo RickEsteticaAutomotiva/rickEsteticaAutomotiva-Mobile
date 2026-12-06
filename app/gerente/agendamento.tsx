@@ -47,7 +47,8 @@ export default function AgendamentoGerente() {
     return [...ordens]
       .filter((ordem) => {
         const id = idStatus(ordem);
-        return id !== STATUS_CANCELADO && id !== STATUS_CONCLUIDO;
+        const dataAgendamento = ordem.dataAgendamento ? new Date(ordem.dataAgendamento).getTime() : 0;
+        return id !== STATUS_CANCELADO && id !== STATUS_CONCLUIDO && dataAgendamento > Date.now();
       })
       .sort((a, b) => {
         const dataA = a.dataAgendamento ? new Date(a.dataAgendamento).getTime() : 0;

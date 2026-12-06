@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CardLargo } from '@/components/gerente/CardLargo';
 import { CardMedio } from '@/components/gerente/CardMedio';
@@ -27,7 +28,7 @@ type ResumoHome = {
 
 function obterHoraProximoAgendamento(agendamento: ProximoAgendamento | null) {
   if (!agendamento) {
-    return '--:--';
+    return '—';
   }
   if (agendamento.hora) {
     return agendamento.hora;
@@ -35,7 +36,7 @@ function obterHoraProximoAgendamento(agendamento: ProximoAgendamento | null) {
   if (agendamento.dataHora) {
     return formatarHorario(agendamento.dataHora);
   }
-  return '--:--';
+  return '—';
 }
 
 export default function HomeGerente() {
@@ -69,9 +70,11 @@ export default function HomeGerente() {
     }
   }, []);
 
-  useEffect(() => {
-    carregarResumo();
-  }, [carregarResumo]);
+  useFocusEffect(
+    useCallback(() => {
+      carregarResumo();
+    }, [carregarResumo])
+  );
 
   if (loading) {
     return <EstadoCarregamento mensagem="Carregando resumo..." />;
@@ -81,10 +84,11 @@ export default function HomeGerente() {
     return <EstadoErro mensagem={erro} acaoTexto="Tentar novamente" onAcao={carregarResumo} />;
   }
 
-  const proximoServico = resumo.proximoAgendamento?.servico || 'Sem serviço para hoje';
+  const temServicoFuturo = Boolean(resumo.proximoAgendamento);
+  const proximoServico = resumo.proximoAgendamento?.servico || 'Não há serviços futuros hoje';
   const proximoHorario = obterHoraProximoAgendamento(resumo.proximoAgendamento);
-  const clienteNome = resumo.proximoAgendamento?.clienteNome || 'Sem cliente';
-  const veiculoDescricao = resumo.proximoAgendamento?.veiculoDescricao || 'Sem veículo';
+  const clienteNome = resumo.proximoAgendamento?.clienteNome || '—';
+  const veiculoDescricao = resumo.proximoAgendamento?.veiculoDescricao || '—';
 
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-gray-100">
@@ -96,6 +100,13 @@ export default function HomeGerente() {
       </View>
 
       <ScrollView className="flex-1 px-4 pt-4">
+        <View className="mb-3 px-1">
+          <Text className="text-lg font-bold text-gray-900">Resumo de hoje</Text>
+          <Text className="mt-1 text-sm text-gray-500">
+            Visão rápida dos agendamentos e indicadores do dia atual.
+          </Text>
+        </View>
+
         <CardLargo texto={`${resumo.agendamentosHoje} Agendamentos hoje`} icone="calendar" />
 
         <View className="flex-row gap-4 mb-6">
@@ -112,6 +123,14 @@ export default function HomeGerente() {
         </View>
 
         <CardLargo texto={proximoServico} icone="star" />
+
+        {!temServicoFuturo ? (
+          <Pressable onPress={() => router.push('/gerente/agendamento')} className="mb-4 px-1">
+            <Text className="text-sm text-gray-600">
+              Para consultar os agendamentos que já passaram, veja a aba Agenda.
+            </Text>
+          </Pressable>
+        ) : null}
 
         <View className="flex-row gap-4 mb-6">
           <CardMedio valor={proximoHorario} label="Próximo horário" icone="time" />

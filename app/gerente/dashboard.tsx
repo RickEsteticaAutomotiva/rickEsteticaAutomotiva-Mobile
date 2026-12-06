@@ -5,7 +5,8 @@ import { EstadoCarregamento } from '@/components/EstadoCarregamento';
 import { CancelamentosChart } from '@/components/gerente/dashboard/CancelamentosChart';
 import { FaturamentoChart } from '@/components/gerente/dashboard/FaturamentoChart';
 import { FaturamentoServicosList } from '@/components/gerente/dashboard/FaturamentoServicosList';
-import { FluxoCaixaCard } from '@/components/gerente/dashboard/FluxoCaixaCard';
+import { FaturamentoConcluidoCard } from '@/components/gerente/dashboard/FaturamentoConcluidoCard';
+import { InsightsCard } from '@/components/gerente/dashboard/InsightsCard';
 import { MetricCard } from '@/components/gerente/dashboard/MetricCard';
 import { useDashboardGerente } from '../../hooks/useDashboardGerente';
 import { formatarPreco } from '../../utils';
@@ -18,8 +19,9 @@ export default function DashboardGerente() {
     ticketMedio,
     faturamentoPeriodo,
     faturamentoPorServico,
-    fluxoCaixa,
+    faturamentoConcluido,
     cancelamentos,
+    insights,
     loading,
     erro,
     carregar,
@@ -38,7 +40,7 @@ export default function DashboardGerente() {
         {erro ? <Alerta tipo="erro" mensagem={erro} acaoTexto="Tentar novamente" onAcao={carregar} /> : null}
 
         <View className="flex-row gap-3">
-          <MetricCard titulo="Faturamento do mês" metrica={faturamento} formatarValor={(v) => formatarPreco(v)} />
+          <MetricCard titulo="Valor previsto das OS no mês" metrica={faturamento} formatarValor={(v) => formatarPreco(v)} />
           <MetricCard titulo="Ordens do mês" metrica={totalOrdens} formatarValor={(v) => String(v)} />
         </View>
 
@@ -52,7 +54,11 @@ export default function DashboardGerente() {
         </View>
 
         <View className="mt-3">
-          <FluxoCaixaCard fluxo={fluxoCaixa} />
+          <FaturamentoConcluidoCard faturamento={faturamentoConcluido} />
+        </View>
+
+        <View className="mt-3">
+          <InsightsCard insights={insights} />
         </View>
 
         <View className="mt-3">

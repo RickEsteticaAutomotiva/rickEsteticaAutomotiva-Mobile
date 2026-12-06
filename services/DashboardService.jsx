@@ -76,12 +76,28 @@ export class DashboardService {
         }
     }
 
+    async faturamentoConcluido30Dias() {
+        try {
+            return await apiService.get(`${this.BASE_URL}/faturamento-concluido-30-dias`);
+        } catch (error) {
+            throw new Error(error.message || 'Erro ao buscar faturamento concluído dos últimos 30 dias');
+        }
+    }
+
     async homeResumo() {
         try {
             const response = await apiService.get(`${this.BASE_URL}/home-resumo`);
             return response;
         } catch (error) {
             throw new Error(error.message || 'Erro ao buscar resumo da home');
+        }
+    }
+
+    async insights() {
+        try {
+            return await apiService.get(`${this.BASE_URL}/insights`);
+        } catch (error) {
+            throw new Error(error.message || 'Erro ao buscar insights da dashboard');
         }
     }
 

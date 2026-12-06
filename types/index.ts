@@ -112,7 +112,10 @@ export type DadosImportacaoAgendamento = {
   telefoneCliente: CampoExtraido<string>;
   placaVeiculo: CampoExtraido<string>;
   modeloVeiculo: CampoExtraido<string>;
+  marcaVeiculo: CampoExtraido<string>;
+  anoVeiculo: CampoExtraido<string>;
   descricaoServico: CampoExtraido<string>;
+  servicos: { descricao: CampoExtraido<string>; valor: CampoExtraido<number>; candidatos: Servico[] }[];
   data: CampoExtraido<string>;
   horario: CampoExtraido<string>;
   valor: CampoExtraido<number>;
